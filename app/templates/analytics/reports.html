@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}Reports - Retail Analytics{% endblock %}
+
+{% block content %}
+<h2 class="mb-4"><i class="fas fa-file-download"></i> Download Reports</h2>
+
+<div class="row">
+    <!-- Sales Report -->
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="fas fa-chart-line"></i> Sales Report</h5>
+            </div>
+            <div class="card-body">
+                <p>Download detailed sales data including bill numbers, amounts, profit, and payment methods.</p>
+                
+                <form action="{{ url_for('analytics.download_sales_report') }}" method="GET">
+                    <div class="mb-3">
+                        <label class="form-label">Start Date</label>
+                        <input type="date" class="form-control" name="start_date">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">End Date</label>
+                        <input type="date" class="form-control" name="end_date">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-download"></i> Download CSV
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Product Sales Report -->
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0"><i class="fas fa-box"></i> Product Sales Report</h5>
+            </div>
+            <div class="card-body">
+                <p>Download product-wise sales analysis including units sold, revenue, and profit by product.</p>
+                
+                <form action="{{ url_for('analytics.download_product_sales_report') }}" method="GET">
+                    <div class="mb-3">
+                        <label class="form-label">Start Date</label>
+                        <input type="date" class="form-control" name="start_date">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">End Date</label>
+                        <input type="date" class="form-control" name="end_date">
+                    </div>
+                    <button type="submit" class="btn btn-success w-100">
+                        <i class="fas fa-download"></i> Download CSV
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Inventory Report -->
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="mb-0"><i class="fas fa-warehouse"></i> Inventory Report</h5>
+            </div>
+            <div class="card-body">
+                <p>Download current inventory status including stock levels, prices, and reorder information.</p>
+                
+                <div class="mb-5"></div>
+                <div class="mb-5"></div>
+                
+                <a href="{{ url_for('analytics.download_inventory_report') }}" class="btn btn-warning w-100">
+                    <i class="fas fa-download"></i> Download CSV
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Stats -->
+<div class="card mt-4">
+    <div class="card-header bg-info text-white">
+        <h5 class="mb-0"><i class="fas fa-info-circle"></i> Report Information</h5>
+    </div>
+    <div class="card-body">
+        <ul class="mb-0">
+            <li><strong>Sales Report:</strong> Contains bill-level details for accounting and tax purposes</li>
+            <li><strong>Product Sales Report:</strong> Useful for identifying best-selling products and profitability analysis</li>
+            <li><strong>Inventory Report:</strong> Current snapshot of all products and stock levels</li>
+            <li>All reports are generated in CSV format for easy import into Excel or other tools</li>
+        </ul>
+    </div>
+</div>
+{% endblock %}

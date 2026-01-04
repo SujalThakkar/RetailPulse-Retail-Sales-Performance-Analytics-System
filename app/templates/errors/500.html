@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}500 - Server Error{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6 text-center">
+            <div class="error-template">
+                <h1 class="display-1">500</h1>
+                <h2>Internal Server Error</h2>
+                <div class="error-details mb-4">
+                    Sorry, something went wrong on our end. We're working to fix it.
+                </div>
+                <div class="error-actions">
+                    <a href="{{ url_for('analytics.dashboard') }}" class="btn btn-primary btn-lg">
+                        <i class="fas fa-home"></i> Go to Dashboard
+                    </a>
+                    <a href="javascript:history.back()" class="btn btn-secondary btn-lg">
+                        <i class="fas fa-arrow-left"></i> Go Back
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.error-template {
+    padding: 40px 15px;
+}
+.error-template h1 {
+    font-size: 120px;
+    font-weight: 700;
+    color: #ffc107;
+}
+.error-details {
+    font-size: 18px;
+    color: #6c757d;
+}
+</style>
+{% endblock %}

@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+
+{% block title %}Adjust Stock - {{ product.name }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2 class="mb-4">
+        <i class="fas fa-edit"></i> Adjust Stock: {{ product.name }}
+    </h2>
+    
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Product Information</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-sm">
+                        <tr>
+                            <th width="40%">Name:</th>
+                            <td>{{ product.name }}</td>
+                        </tr>
+                        <tr>
+                            <th>Category:</th>
+                            <td>{{ product.category }}</td>
+                        </tr>
+                        <tr>
+                            <th>Current Stock:</th>
+                            <td><span class="badge bg-info fs-5">{{ inventory.quantity }}</span></td>
+                        </tr>
+                        <tr>
+                            <th>Cost Price:</th>
+                            <td>₹{{ "%.2f"|format(product.cost_price) }}</td>
+                        </tr>
+                        <tr>
+                            <th>Selling Price:</th>
+                            <td>₹{{ "%.2f"|format(product.selling_price) }}</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">Stock Adjustment</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" id="adjustmentForm">
+                        <div class="mb-3">
+                            <label for="adjustment_type" class="form-label">
+                                Adjustment Type <span class="text-danger">*</span>
+                            </label>
+                            <select class="form-select" name="adjustment_type" id="adjustment_type" required>
+                                <option value="">-- Select Type --</option>
+                                <option value="addition">Add Stock</option>
+                                <option value="removal">Remove Stock</option>
+                            </select>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="quantity" class="form-label">
+                                Quantity <span class="text-danger">*</span>
+                            </label>
+                            <input 
+                                type="number" 
+                                class="form-control form-control-lg" 
+                                name="quantity" 
+                                id="quantity" 
+                                min="1" 
+                                step="1"
+                                value="1"
+                                required 
+                                placeholder="Enter quantity"
+                            >
+                            <small class="text-muted">Current stock: <strong>{{ inventory.quantity }}</strong> units</small>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="reason" class="form-label">Reason (Optional)</label>
+                            <textarea 
+                                class="form-control" 
+                                name="reason" 
+                                id="reason" 
+                                rows="3" 
+                                placeholder="e.g., Damaged goods, Stock correction, etc."
+                            ></textarea>
+                        </div>
+                        
+                        <div id="preview" class="alert alert-info" style="display: none;">
+                            <strong>Preview:</strong>
+                            <div id="preview-text"></div>
+                        </div>
+                        
+                        {% if not current_user.is_owner() %}
+                        <div class="alert alert-warning">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <strong>Employee Notice:</strong> All stock adjustments require owner approval before being applied.
+                        </div>
+                        {% endif %}
+                        
+                        <div class="d-flex justify-content-between mt-4">
+                            <a href="{{ url_for('inventory.view_inventory') }}" class="btn btn-secondary">
+                                <i class="fas fa-times"></i> Cancel
+                            </a>
+                            <button type="submit" class="btn btn-primary btn-lg" id="submit-btn">
+                                <i class="fas fa-check"></i> 
+                                {% if current_user.is_owner() %}
+                                    Apply Adjustment
+                                {% else %}
+                                    Request Approval
+                                {% endif %}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Pass data to JavaScript without mixing Jinja in JS -->
+<script id="page-data" type="application/json">
+{
+    "currentStock": {{ inventory.quantity }},
+    "isOwner": {{ 'true' if current_user.is_owner() else 'false' }}
+}
+</script>
+
+<script>
+(function() {
+    // Get data from JSON script tag
+    var pageData = JSON.parse(document.getElementById('page-data').textContent);
+    var currentStock = pageData.currentStock;
+    var isOwner = pageData.isOwner;
+    
+    document.addEventListener('DOMContentLoaded', function() {
+        var form = document.getElementById('adjustmentForm');
+        var typeSelect = document.getElementById('adjustment_type');
+        var quantityInput = document.getElementById('quantity');
+        var preview = document.getElementById('preview');
+        var previewText = document.getElementById('preview-text');
+        
+        function updatePreview() {
+            var type = typeSelect.value;
+            var quantity = parseInt(quantityInput.value) || 0;
+            
+            if (!type || quantity <= 0) {
+                preview.style.display = 'none';
+                return;
+            }
+            
+            var newStock;
+            var icon;
+            var color;
+            
+            if (type === 'addition') {
+                newStock = currentStock + quantity;
+                icon = '+';
+                color = 'success';
+            } else if (type === 'removal') {
+                newStock = currentStock - quantity;
+                icon = '-';
+                color = newStock < 0 ? 'danger' : 'warning';
+            }
+            
+            preview.className = 'alert alert-' + color;
+            preview.style.display = 'block';
+            
+            if (newStock < 0) {
+                previewText.innerHTML = icon + ' <strong class="text-danger">Error:</strong> Cannot remove more than current stock!<br>' +
+                                       '<strong>' + currentStock + '</strong> &rarr; <strong class="text-danger">' + newStock + '</strong> (Invalid)';
+            } else {
+                previewText.innerHTML = icon + ' <strong>' + currentStock + '</strong> &rarr; <strong>' + newStock + '</strong>';
+            }
+        }
+        
+        typeSelect.addEventListener('change', updatePreview);
+        quantityInput.addEventListener('input', updatePreview);
+        
+        form.addEventListener('submit', function(e) {
+            var type = typeSelect.value;
+            var quantity = parseInt(quantityInput.value);
+            
+            if (!type) {
+                e.preventDefault();
+                alert('Please select adjustment type');
+                typeSelect.focus();
+                return false;
+            }
+            
+            if (!quantity || quantity <= 0) {
+                e.preventDefault();
+                alert('Please enter a valid quantity (must be greater than 0)');
+                quantityInput.focus();
+                return false;
+            }
+            
+            if (type === 'removal' && quantity > currentStock) {
+                e.preventDefault();
+                alert('Cannot remove ' + quantity + ' units. Current stock is only ' + currentStock + ' units.');
+                quantityInput.focus();
+                return false;
+            }
+            
+            var action = type === 'addition' ? 'ADD' : 'REMOVE';
+            var newStock = type === 'addition' ? currentStock + quantity : currentStock - quantity;
+            var confirmMsg;
+            
+            if (isOwner) {
+                confirmMsg = 'Confirm stock adjustment?\n\n' + action + ' ' + quantity + ' units\nStock: ' + currentStock + ' -> ' + newStock;
+            } else {
+                confirmMsg = 'Submit adjustment request to owner?\n\n' + action + ' ' + quantity + ' units\nExpected Stock: ' + currentStock + ' -> ' + newStock;
+            }
+            
+            if (!confirm(confirmMsg)) {
+                e.preventDefault();
+                return false;
+            }
+            
+            return true;
+        });
+        
+        quantityInput.focus();
+        quantityInput.select();
+    });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block title %}Inventory - Retail Analytics{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-warehouse"></i> Inventory Management</h2>
+    <div>
+        {% if current_user.is_owner() %}
+        <a href="{{ url_for('inventory.ocr_upload') }}" class="btn btn-info">
+            <i class="fas fa-camera"></i> OCR Bill Upload
+        </a>
+        {% endif %}
+        <a href="{{ url_for('inventory.bulk_add_stock') }}" class="btn btn-success">
+            <i class="fas fa-plus-circle"></i> Bulk Stock Entry
+        </a>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <h5>Total Products</h5>
+                <h2>{{ total_products }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-warning text-dark">
+            <div class="card-body">
+                <h5>Low Stock Items</h5>
+                <h2>{{ low_stock_count }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-danger text-white">
+            <div class="card-body">
+                <h5>Out of Stock</h5>
+                <h2>{{ out_of_stock_count }}</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filter Buttons -->
+<div class="btn-group mb-3" role="group">
+    <a href="{{ url_for('inventory.view_inventory', filter='all') }}" 
+       class="btn btn-outline-primary {% if filter_type == 'all' %}active{% endif %}">
+        All Items
+    </a>
+    <a href="{{ url_for('inventory.view_inventory', filter='low') }}" 
+       class="btn btn-outline-warning {% if filter_type == 'low' %}active{% endif %}">
+        Low Stock
+    </a>
+    <a href="{{ url_for('inventory.view_inventory', filter='out') }}" 
+       class="btn btn-outline-danger {% if filter_type == 'out' %}active{% endif %}">
+        Out of Stock
+    </a>
+</div>
+
+<!-- Inventory Table -->
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Product Name</th>
+                        <th>Category</th>
+                        <th>Current Stock</th>
+                        <th>Reorder Level</th>
+                        <th>Status</th>
+                        <th>Last Updated</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for product, inventory in inventory_items.items %}
+                    <tr>
+                        <td>{{ product.name }}</td>
+                        <td><span class="badge bg-info">{{ product.category }}</span></td>
+                        <td>
+                            <strong class="{% if inventory.quantity == 0 %}text-danger{% elif inventory.quantity <= product.reorder_level %}text-warning{% endif %}">
+                                {{ inventory.quantity }}
+                            </strong>
+                        </td>
+                        <td>{{ product.reorder_level }}</td>
+                        <td>
+                            {% if inventory.quantity == 0 %}
+                                <span class="badge bg-danger">Out of Stock</span>
+                            {% elif inventory.quantity <= product.reorder_level %}
+                                <span class="badge bg-warning">Low Stock</span>
+                            {% else %}
+                                <span class="badge bg-success">In Stock</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ inventory.last_updated.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>
+                            <a href="{{ url_for('inventory.adjust_stock', product_id=product.id) }}" class="btn btn-sm btn-primary">
+                                <i class="fas fa-edit"></i> Adjust
+                            </a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted">No inventory items found</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Pagination -->
+        {% if inventory_items.pages > 1 %}
+        <nav>
+            <ul class="pagination justify-content-center">
+                {% if inventory_items.has_prev %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('inventory.view_inventory', page=inventory_items.prev_num, filter=filter_type) }}">Previous</a>
+                </li>
+                {% endif %}
+                
+                {% for page_num in inventory_items.iter_pages() %}
+                    {% if page_num %}
+                        <li class="page-item {% if page_num == inventory_items.page %}active{% endif %}">
+                            <a class="page-link" href="{{ url_for('inventory.view_inventory', page=page_num, filter=filter_type) }}">{{ page_num }}</a>
+                        </li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if inventory_items.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('inventory.view_inventory', page=inventory_items.next_num, filter=filter_type) }}">Next</a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

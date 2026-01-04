@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+
+{% block title %}Review OCR Results - Retail Analytics{% endblock %}
+
+{% block content %}
+<h2 class="mb-4"><i class="fas fa-check-circle"></i> Review Extracted Products</h2>
+
+{% if debug_mode %}
+<div class="alert alert-warning">
+    <h5><i class="fas fa-exclamation-triangle"></i> No Products Detected</h5>
+    <p>OCR extracted text but couldn't identify products. Please check the extracted text below and adjust the bill format.</p>
+    <a href="{{ url_for('inventory.ocr_upload') }}" class="btn btn-primary">Try Another Image</a>
+</div>
+{% endif %}
+
+<!-- Matched Products -->
+{% if matched %}
+<div class="card mb-4">
+    <div class="card-header bg-success text-white">
+        <h5 class="mb-0"><i class="fas fa-check"></i> Matched Products ({{ matched|length }})</h5>
+    </div>
+    <div class="card-body">
+        <p class="text-muted">These products were successfully matched with your database. Review and confirm to add stock.</p>
+        <div class="table-responsive">
+            <table class="table table-bordered">
+                <thead>
+                    <tr>
+                        <th>
+                            <input type="checkbox" id="selectAll" checked> Select
+                        </th>
+                        <th>Database Product</th>
+                        <th>Extracted Name</th>
+                        <th>Quantity</th>
+                        <th>Price</th>
+                        <th>Match %</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in matched %}
+                    <tr>
+                        <td>
+                            <input type="checkbox" class="product-checkbox" 
+                                   data-product-id="{{ item.product_id }}"
+                                   data-quantity="{{ item.quantity }}"
+                                   checked>
+                        </td>
+                        <td><strong>{{ item.product_name }}</strong></td>
+                        <td><small class="text-muted">{{ item.extracted_name }}</small></td>
+                        <td>
+                            <input type="number" class="form-control form-control-sm quantity-input" 
+                                   value="{{ item.quantity }}" min="1" style="width: 80px;">
+                        </td>
+                        <td>₹{{ "%.2f"|format(item.price) }}</td>
+                        <td>
+                            <span class="badge {% if item.match_score >= 90 %}bg-success{% elif item.match_score >= 70 %}bg-warning{% else %}bg-info{% endif %}">
+                                {{ "%.0f"|format(item.match_score) }}%
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <button type="button" class="btn btn-success" id="confirmBtn">
+            <i class="fas fa-check"></i> Confirm & Add Stock
+        </button>
+        <a href="{{ url_for('inventory.ocr_upload') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Upload Another
+        </a>
+    </div>
+</div>
+{% endif %}
+
+<!-- Unmatched Products -->
+{% if unmatched %}
+<div class="card mb-4">
+    <div class="card-header bg-warning text-dark">
+        <h5 class="mb-0"><i class="fas fa-exclamation-triangle"></i> Unmatched Products ({{ unmatched|length }})</h5>
+    </div>
+    <div class="card-body">
+        <p class="text-muted">These products could not be matched automatically. Please add them manually first.</p>
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Extracted Name</th>
+                        <th>Quantity</th>
+                        <th>Price</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in unmatched %}
+                    <tr>
+                        <td>{{ item.extracted_name }}</td>
+                        <td>{{ item.quantity }}</td>
+                        <td>₹{{ "%.2f"|format(item.price) }}</td>
+                        <td>
+                            <a href="{{ url_for('products.add_product') }}" class="btn btn-sm btn-primary" target="_blank">
+                                <i class="fas fa-plus"></i> Add Product
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Extracted Text (Debug) -->
+<div class="card">
+    <div class="card-header">
+        <h6 class="mb-0"><i class="fas fa-file-alt"></i> Extracted Text</h6>
+    </div>
+    <div class="card-body">
+        <pre style="max-height: 200px; overflow-y: auto; font-size: 0.85rem;">{{ extracted_text }}</pre>
+    </div>
+</div>
+
+<script>
+// Select all checkbox
+document.getElementById('selectAll').addEventListener('change', function() {
+    document.querySelectorAll('.product-checkbox').forEach(cb => {
+        cb.checked = this.checked;
+    });
+});
+
+// Confirm button
+document.getElementById('confirmBtn').addEventListener('click', function() {
+    const items = [];
+    
+    document.querySelectorAll('.product-checkbox:checked').forEach(cb => {
+        const row = cb.closest('tr');
+        const quantity = row.querySelector('.quantity-input').value;
+        
+        items.push({
+            product_id: cb.dataset.productId,
+            quantity: parseInt(quantity)
+        });
+    });
+    
+    if (items.length === 0) {
+        alert('Please select at least one product');
+        return;
+    }
+    
+    if (!confirm(`Add stock for ${items.length} product(s)?`)) {
+        return;
+    }
+    
+    this.disabled = true;
+    this.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing...';
+    
+    fetch('/inventory/ocr-confirm', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({items: items})
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            window.location.href = '/inventory';
+        } else {
+            alert('Error: ' + data.message);
+            this.disabled = false;
+            this.innerHTML = '<i class="fas fa-check"></i> Confirm & Add Stock';
+        }
+    })
+    .catch(error => {
+        alert('Failed to process. Check console.');
+        console.error(error);
+        this.disabled = false;
+        this.innerHTML = '<i class="fas fa-check"></i> Confirm & Add Stock';
+    });
+});
+</script>
+{% endblock %}

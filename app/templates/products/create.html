@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}Add Product - Retail Analytics{% endblock %}
+
+{% block content %}
+<h2 class="mb-4"><i class="fas fa-plus-circle"></i> Add New Product</h2>
+
+<div class="card">
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('products.create_product') }}">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Product Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="name" name="name" required>
+                    </div>
+                </div>
+                
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        <label for="category" class="form-label">Category <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="category" name="category" required>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="mb-3">
+                        <label for="cost_price" class="form-label">Cost Price (₹) <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="cost_price" name="cost_price" 
+                               step="0.01" min="0" required>
+                        <small class="text-muted">Price you pay to supplier</small>
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <div class="mb-3">
+                        <label for="selling_price" class="form-label">Selling Price (₹) <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="selling_price" name="selling_price" 
+                               step="0.01" min="0" required>
+                        <small class="text-muted">Price you sell to customer</small>
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <div class="mb-3">
+                        <label for="profit_display" class="form-label">Profit per Unit</label>
+                        <input type="text" class="form-control" id="profit_display" readonly 
+                               value="₹0.00" style="background-color: #e9ecef;">
+                        <small class="text-success" id="profit_percentage">0% margin</small>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        <label for="reorder_level" class="form-label">Reorder Level</label>
+                        <input type="number" class="form-control" id="reorder_level" name="reorder_level" 
+                               value="10" min="0">
+                        <small class="text-muted">Alert when stock falls below this level</small>
+                    </div>
+                </div>
+                
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        <label for="initial_stock" class="form-label">Initial Stock Quantity</label>
+                        <input type="number" class="form-control" id="initial_stock" name="initial_stock" 
+                               value="0" min="0">
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mb-3">
+                <label for="description" class="form-label">Description</label>
+                <textarea class="form-control" id="description" name="description" rows="3"></textarea>
+            </div>
+            
+            <div class="d-flex justify-content-between">
+                <a href="{{ url_for('products.list_products') }}" class="btn btn-secondary">
+                    <i class="fas fa-times"></i> Cancel
+                </a>
+                <button type="submit" class="btn btn-success">
+                    <i class="fas fa-save"></i> Save Product
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// Calculate profit in real-time
+document.addEventListener('DOMContentLoaded', function() {
+    const costInput = document.getElementById('cost_price');
+    const sellingInput = document.getElementById('selling_price');
+    const profitDisplay = document.getElementById('profit_display');
+    const profitPercentage = document.getElementById('profit_percentage');
+    
+    function calculateProfit() {
+        const cost = parseFloat(costInput.value) || 0;
+        const selling = parseFloat(sellingInput.value) || 0;
+        const profit = selling - cost;
+        const margin = cost > 0 ? ((profit / cost) * 100).toFixed(2) : 0;
+        
+        profitDisplay.value = '₹' + profit.toFixed(2);
+        profitPercentage.textContent = margin + '% margin';
+        
+        if (profit < 0) {
+            profitPercentage.className = 'text-danger';
+            profitDisplay.style.color = 'red';
+        } else {
+            profitPercentage.className = 'text-success';
+            profitDisplay.style.color = 'green';
+        }
+    }
+    
+    costInput.addEventListener('input', calculateProfit);
+    sellingInput.addEventListener('input', calculateProfit);
+});
+</script>
+{% endblock %}

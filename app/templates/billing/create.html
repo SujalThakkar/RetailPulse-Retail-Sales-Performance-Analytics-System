@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}Create Bill - Retail Analytics{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/billing.css') }}">
+{% endblock %}
+
+{% block content %}
+<h2 class="mb-4"><i class="fas fa-cash-register"></i> Create New Bill</h2>
+
+<div class="row">
+    <!-- Product Search and Selection -->
+    <div class="col-md-8">
+        <div class="card mb-3">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">Add Products</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label for="productSearch" class="form-label">Search Product</label>
+                    <input type="text" class="form-control" id="productSearch" placeholder="Type product name...">
+                    <div id="searchResults" class="list-group mt-2"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Bill Items Table -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Bill Items</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table" id="billItemsTable">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Price</th>
+                                <th>Quantity</th>
+                                <th>Subtotal</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="billItemsBody">
+                            <tr id="emptyRow">
+                                <td colspan="5" class="text-center text-muted">No items added yet</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Bill Summary -->
+    <div class="col-md-4">
+        <div class="card sticky-top" style="top: 20px;">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">Bill Summary</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between mb-2">
+                    <span>Items:</span>
+                    <strong id="totalItems">0</strong>
+                </div>
+                <div class="d-flex justify-content-between mb-3">
+                    <span>Total Amount:</span>
+                    <h4 class="text-success mb-0">₹<span id="totalAmount">0.00</span></h4>
+                </div>
+                
+                <hr>
+                
+                <div class="mb-3">
+                    <label for="paymentMethod" class="form-label">Payment Method</label>
+                    <select class="form-select" id="paymentMethod">
+                        <option value="cash">Cash</option>
+                        <option value="card">Card</option>
+                        <option value="upi">UPI</option>
+                    </select>
+                </div>
+                
+                <button type="button" class="btn btn-success w-100" id="completeBillBtn" disabled>
+                    <i class="fas fa-check"></i> Complete Bill
+                </button>
+                
+                <button type="button" class="btn btn-outline-danger w-100 mt-2" id="clearBillBtn">
+                    <i class="fas fa-trash"></i> Clear All
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/billing.js') }}"></script>
+{% endblock %}

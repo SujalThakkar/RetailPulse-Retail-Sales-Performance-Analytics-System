@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Retail Analytics{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-chart-line"></i> Analytics Dashboard</h2>
+    <div class="btn-group">
+        <a href="{{ url_for('analytics.dashboard', days=7) }}" class="btn btn-outline-primary {% if days == 7 %}active{% endif %}">7 Days</a>
+        <a href="{{ url_for('analytics.dashboard', days=30) }}" class="btn btn-outline-primary {% if days == 30 %}active{% endif %}">30 Days</a>
+        <a href="{{ url_for('analytics.dashboard', days=90) }}" class="btn btn-outline-primary {% if days == 90 %}active{% endif %}">90 Days</a>
+    </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="mb-0">Total Revenue</h6>
+                        <h3 class="mb-0">₹{{ "%.2f"|format(total_revenue) }}</h3>
+                    </div>
+                    <i class="fas fa-rupee-sign fa-3x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="mb-0">Total Profit</h6>
+                        <h3 class="mb-0">₹{{ "%.2f"|format(total_profit) }}</h3>
+                    </div>
+                    <i class="fas fa-chart-line fa-3x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="mb-0">Total Bills</h6>
+                        <h3 class="mb-0">{{ total_bills }}</h3>
+                    </div>
+                    <i class="fas fa-receipt fa-3x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card bg-warning text-dark">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="mb-0">Today's Sales</h6>
+                        <h3 class="mb-0">₹{{ "%.2f"|format(today_revenue) }}</h3>
+                    </div>
+                    <i class="fas fa-calendar-day fa-3x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row mb-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Sales Trend</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="salesChart"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Category Sales</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="categoryChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Best Sellers and Low Stock -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0"><i class="fas fa-star"></i> Best Selling Products</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Units Sold</th>
+                                <th>Revenue</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for product in best_sellers %}
+                            <tr>
+                                <td>{{ product[0] }}</td>
+                                <td><span class="badge bg-primary">{{ product[1] }}</span></td>
+                                <td class="text-success">₹{{ "%.2f"|format(product[2]) }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="3" class="text-center text-muted">No data available</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="mb-0"><i class="fas fa-exclamation-triangle"></i> Low Stock Alert</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Current Stock</th>
+                                <th>Reorder Level</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for product, inventory in low_stock_products %}
+                            <tr>
+                                <td>{{ product.name }}</td>
+                                <td><span class="badge bg-danger">{{ inventory.quantity }}</span></td>
+                                <td>{{ product.reorder_level }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="3" class="text-center text-success">All products well stocked!</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Reorder Recommendations -->
+{% if reorder_recommendations %}
+<div class="card">
+    <div class="card-header bg-danger text-white">
+        <h5 class="mb-0"><i class="fas fa-shopping-cart"></i> Reorder Recommendations</h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Current Stock</th>
+                        <th>Avg Daily Sales</th>
+                        <th>Days Until Stockout</th>
+                        <th>Suggested Order Qty</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rec in reorder_recommendations %}
+                    <tr>
+                        <td>{{ rec.product.name }}</td>
+                        <td><span class="badge bg-warning">{{ rec.current_stock }}</span></td>
+                        <td>{{ rec.avg_daily_sales }}</td>
+                        <td>
+                            {% if rec.days_until_stockout == 'N/A' %}
+                                <span class="text-muted">N/A</span>
+                            {% else %}
+                                <span class="text-danger">{{ rec.days_until_stockout }} days</span>
+                            {% endif %}
+                        </td>
+                        <td><strong class="text-success">{{ rec.suggested_order }}</strong></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/analytics.js') }}"></script>
+<script>
+    // Load chart data
+    const days = {{ days }};
+    loadSalesChart(days);
+    loadCategoryChart(days);
+</script>
+{% endblock %}

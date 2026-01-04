@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}OCR Bill Upload - Retail Analytics{% endblock %}
+
+{% block content %}
+<h2 class="mb-4"><i class="fas fa-camera"></i> OCR Bill Upload</h2>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">Upload Supplier Bill</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label for="bill_image" class="form-label">Select Bill Image (PNG, JPG)</label>
+                        <input type="file" class="form-control" id="bill_image" name="bill_image" accept=".png,.jpg,.jpeg" required>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-upload"></i> Upload & Process
+                    </button>
+                    <a href="{{ url_for('inventory.view_inventory') }}" class="btn btn-secondary">
+                        <i class="fas fa-times"></i> Cancel
+                    </a>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card bg-info text-white">
+            <div class="card-body">
+                <h5><i class="fas fa-info-circle"></i> Instructions</h5>
+                <ul class="mb-0">
+                    <li>Upload a clear image of supplier bill</li>
+                    <li>Bill should contain product names and quantities</li>
+                    <li>Supported formats: PNG, JPG, PDF</li>
+                    <li>System will automatically extract products</li>
+                    <li>Review and confirm before adding to inventory</li>
+                </ul>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header bg-success text-white">
+                <h6 class="mb-0">Sample Bill Format</h6>
+            </div>
+            <div class="card-body">
+                <pre class="mb-0" style="font-size: 0.85rem;">Rice 10kg - Qty: 20 - Rs 450
+Sugar 5kg - Qty: 15 - Rs 320
+Wheat Flour - Qty: 10 - Rs 280</pre>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Product - Retail Analytics{% endblock %}
+
+{% block content %}
+<h2 class="mb-4"><i class="fas fa-edit"></i> Edit Product: {{ product.name }}</h2>
+
+<div class="card">
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('products.edit_product', product_id=product.id) }}">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Product Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="name" name="name" 
+                               value="{{ product.name }}" required>
+                    </div>
+                </div>
+                
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        <label for="category" class="form-label">Category <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="category" name="category" 
+                               value="{{ product.category }}" required>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Price Change Alert -->
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle"></i>
+                <strong>Price Change Notice:</strong> Changing prices here will NOT affect past bills. 
+                All previous sales profits remain accurate based on historical prices.
+            </div>
+            
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="mb-3">
+                        <label for="cost_price" class="form-label">Cost Price (₹) <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="cost_price" name="cost_price" 
+                               value="{{ product.cost_price }}" step="0.01" min="0" required>
+                        <small class="text-muted">Current: ₹{{ "%.2f"|format(product.cost_price) }}</small>
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <div class="mb-3">
+                        <label for="selling_price" class="form-label">Selling Price (₹) <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="selling_price" name="selling_price" 
+                               value="{{ product.selling_price }}" step="0.01" min="0" required>
+                        <small class="text-muted">Current: ₹{{ "%.2f"|format(product.selling_price) }}</small>
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <div class="mb-3">
+                        <label for="profit_display" class="form-label">New Profit per Unit</label>
+                        <input type="text" class="form-control" id="profit_display" readonly 
+                               value="₹{{ "%.2f"|format(product.profit_margin) }}" 
+                               style="background-color: #e9ecef; font-weight: bold; color: green;">
+                        <small class="text-success" id="profit_percentage">{{ product.profit_percentage }}% margin</small>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="mb-3">
+                        <label for="price_change_reason" class="form-label">Reason for Price Change (Optional)</label>
+                        <input type="text" class="form-control" id="price_change_reason" 
+                               name="price_change_reason" 
+                               placeholder="e.g., Supplier price increase, Market adjustment">
+                        <small class="text-muted">This will be logged for audit purposes</small>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        <label for="reorder_level" class="form-label">Reorder Level</label>
+                        <input type="number" class="form-control" id="reorder_level" name="reorder_level" 
+                               value="{{ product.reorder_level }}" min="0">
+                    </div>
+                </div>
+                
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        <label class="form-label">Current Stock</label>
+                        <input type="text" class="form-control" value="{{ product.current_stock }}" readonly>
+                        <small class="text-muted">
+                            <a href="{{ url_for('inventory.adjust_stock', product_id=product.id) }}">
+                                Adjust stock →
+                            </a>
+                        </small>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mb-3">
+                <label for="description" class="form-label">Description</label>
+                <textarea class="form-control" id="description" name="description" rows="3">{{ product.description or '' }}</textarea>
+            </div>
+            
+            <div class="d-flex justify-content-between">
+                <a href="{{ url_for('products.list_products') }}" class="btn btn-secondary">
+                    <i class="fas fa-times"></i> Cancel
+                </a>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-save"></i> Update Product
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Price History -->
+<div class="card mt-4">
+    <div class="card-header">
+        <h5><i class="fas fa-history"></i> Price Change History</h5>
+    </div>
+    <div class="card-body">
+        {% set price_history = product.get_price_history() %}
+        {% if price_history %}
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Old Cost</th>
+                        <th>New Cost</th>
+                        <th>Old Selling</th>
+                        <th>New Selling</th>
+                        <th>Changed By</th>
+                        <th>Reason</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for change in price_history %}
+                    <tr>
+                        <td>{{ change.changed_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>₹{{ "%.2f"|format(change.old_cost_price) }}</td>
+                        <td>₹{{ "%.2f"|format(change.new_cost_price) }}</td>
+                        <td>₹{{ "%.2f"|format(change.old_selling_price) }}</td>
+                        <td>₹{{ "%.2f"|format(change.new_selling_price) }}</td>
+                        <td>{{ change.changed_by_user.username }}</td>
+                        <td>{{ change.reason or '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted">No price changes recorded yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+// Calculate profit in real-time
+document.addEventListener('DOMContentLoaded', function() {
+    const costInput = document.getElementById('cost_price');
+    const sellingInput = document.getElementById('selling_price');
+    const profitDisplay = document.getElementById('profit_display');
+    const profitPercentage = document.getElementById('profit_percentage');
+    
+    function calculateProfit() {
+        const cost = parseFloat(costInput.value) || 0;
+        const selling = parseFloat(sellingInput.value) || 0;
+        const profit = selling - cost;
+        const margin = cost > 0 ? ((profit / cost) * 100).toFixed(2) : 0;
+        
+        profitDisplay.value = '₹' + profit.toFixed(2);
+        profitPercentage.textContent = margin + '% margin';
+        
+        if (profit < 0) {
+            profitPercentage.className = 'text-danger';
+            profitDisplay.style.color = 'red';
+        } else {
+            profitPercentage.className = 'text-success';
+            profitDisplay.style.color = 'green';
+        }
+    }
+    
+    costInput.addEventListener('input', calculateProfit);
+    sellingInput.addEventListener('input', calculateProfit);
+});
+</script>
+{% endblock %}

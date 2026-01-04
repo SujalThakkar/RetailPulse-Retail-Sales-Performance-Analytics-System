@@ -1,0 +1,408 @@
+{% extends "base.html" %}
+
+{% block title %}Bulk Stock Purchase - Retail Analytics{% endblock %}
+
+{% block content %}
+<h2 class="mb-4"><i class="fas fa-truck"></i> Bulk Stock Purchase Entry</h2>
+
+<div class="card">
+    <div class="card-body">
+        <p class="text-muted">Record stock purchases with varying cost prices. Weighted average cost will be calculated automatically.</p>
+        
+        <!-- Supplier Information -->
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <label class="form-label">Supplier Name (Optional)</label>
+                <input type="text" class="form-control" id="supplierName" placeholder="Enter supplier name">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Invoice Number (Optional)</label>
+                <input type="text" class="form-control" id="invoiceNumber" placeholder="Enter invoice number">
+            </div>
+        </div>
+        
+        <hr>
+        
+        <div class="mb-3">
+            <label class="form-label">Search & Add Products</label>
+            <input type="text" class="form-control" id="productSearchInput" placeholder="Type product name..." autocomplete="off">
+            <div id="productSearchResults" class="list-group mt-2" style="max-height: 300px; overflow-y: auto; position: relative; z-index: 1000;"></div>
+        </div>
+        
+        <div class="table-responsive">
+            <table class="table" id="bulkStockTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>Product</th>
+                        <th>Category</th>
+                        <th>Current Stock</th>
+                        <th>Purchase Qty</th>
+                        <th>Purchase Cost (₹/unit)</th>
+                        <th>Total Cost</th>
+                        <th>New Stock</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="stockItemsBody">
+                    <tr id="emptyRow">
+                        <td colspan="8" class="text-center text-muted py-4">
+                            <i class="fas fa-search fa-2x mb-2 d-block"></i>
+                            Search and add products above to begin
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="d-flex justify-content-between align-items-center mt-3">
+            <div>
+                <span class="badge bg-info me-2" id="itemCount">0 items</span>
+                <span class="badge bg-success me-2" id="totalQuantity">Total: 0 units</span>
+                <span class="badge bg-warning text-dark" id="totalCost">Total Cost: ₹0.00</span>
+            </div>
+            <div>
+                <a href="{{ url_for('inventory.view_inventory') }}" class="btn btn-secondary">
+                    <i class="fas fa-times"></i> Cancel
+                </a>
+                <button type="button" class="btn btn-success" id="saveStockBtn" disabled>
+                    <i class="fas fa-save"></i> Record Purchase
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script id="products-data" type="application/json">
+{{ products|tojson }}
+</script>
+
+<script>
+(function() {
+    'use strict';
+    
+    var stockItems = [];
+    var allProducts = JSON.parse(document.getElementById('products-data').textContent);
+    var searchTimeout;
+    var searchInput = document.getElementById('productSearchInput');
+    var resultsDiv = document.getElementById('productSearchResults');
+
+    function escapeHtml(text) {
+        var map = {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        };
+        return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+    }
+
+    // Product search with debounce
+    searchInput.addEventListener('input', function() {
+        var query = this.value.toLowerCase().trim();
+        
+        clearTimeout(searchTimeout);
+        
+        if (query.length < 1) {
+            resultsDiv.innerHTML = '';
+            return;
+        }
+        
+        searchTimeout = setTimeout(function() {
+            var filtered = allProducts.filter(function(p) {
+                var alreadyAdded = stockItems.some(function(item) { 
+                    return item.product_id === p.id; 
+                });
+                return p.name.toLowerCase().includes(query) && !alreadyAdded;
+            });
+            
+            if (filtered.length === 0) {
+                resultsDiv.innerHTML = '<div class="list-group-item text-muted">No products found or all already added</div>';
+                return;
+            }
+            
+            var html = '';
+            filtered.slice(0, 15).forEach(function(product) {
+                var currentStock = product.inventory ? product.inventory.quantity : 0;
+                var currentCost = product.current_cost_price || 0;
+                var escapedName = escapeHtml(product.name);
+                var escapedCategory = escapeHtml(product.category);
+                
+                html += '<a href="#" class="list-group-item list-group-item-action add-product-btn" ' +
+                        'data-id="' + product.id + '" ' +
+                        'data-name="' + escapedName + '" ' +
+                        'data-category="' + escapedCategory + '" ' +
+                        'data-stock="' + currentStock + '" ' +
+                        'data-cost="' + currentCost + '">' +
+                        '<div class="d-flex justify-content-between align-items-center">' +
+                        '<div>' +
+                        '<strong>' + escapedName + '</strong><br>' +
+                        '<small class="text-muted">' + escapedCategory + ' | Current Avg Cost: ₹' + currentCost.toFixed(2) + '</small>' +
+                        '</div>' +
+                        '<span class="badge bg-info">Stock: ' + currentStock + '</span>' +
+                        '</div></a>';
+            });
+            resultsDiv.innerHTML = html;
+            
+            // Add click handlers to search results
+            var addBtns = resultsDiv.querySelectorAll('.add-product-btn');
+            addBtns.forEach(function(btn) {
+                btn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    var productId = parseInt(this.getAttribute('data-id'));
+                    var productName = this.getAttribute('data-name');
+                    var productCategory = this.getAttribute('data-category');
+                    var currentStock = parseInt(this.getAttribute('data-stock'));
+                    var currentCost = parseFloat(this.getAttribute('data-cost'));
+                    addProduct(productId, productName, productCategory, currentStock, currentCost);
+                });
+            });
+        }, 300);
+    });
+
+    // Close search results when clicking outside
+    document.addEventListener('click', function(e) {
+        if (!searchInput.contains(e.target) && !resultsDiv.contains(e.target)) {
+            resultsDiv.innerHTML = '';
+        }
+    });
+
+    function addProduct(productId, productName, productCategory, currentStock, currentCost) {
+        // Check if already added
+        if (stockItems.some(function(item) { return item.product_id === productId; })) {
+            alert('Product "' + productName + '" is already added to the list');
+            return;
+        }
+        
+        stockItems.push({
+            product_id: productId,
+            name: productName,
+            category: productCategory,
+            current_stock: currentStock,
+            current_cost_price: currentCost,
+            quantity: 1,
+            cost_price: currentCost  // Default to current cost
+        });
+        
+        // Clear search but don't remove focus
+        searchInput.value = '';
+        resultsDiv.innerHTML = '';
+        searchInput.focus();
+        
+        renderTable();
+        updateSummary();
+    }
+
+    function updateQuantity(index, value) {
+        var qty = parseInt(value) || 0;
+        if (qty < 0) qty = 0;
+        stockItems[index].quantity = qty;
+        renderTable();
+        updateSummary();
+    }
+
+    function updateCostPrice(index, value) {
+        var cost = parseFloat(value) || 0;
+        if (cost < 0) cost = 0;
+        stockItems[index].cost_price = cost;
+        renderTable();
+        updateSummary();
+    }
+
+    function removeItem(index) {
+        var itemName = stockItems[index].name;
+        if (confirm('Remove "' + itemName + '" from the list?')) {
+            stockItems.splice(index, 1);
+            renderTable();
+            updateSummary();
+        }
+    }
+
+    function renderTable() {
+        var tbody = document.getElementById('stockItemsBody');
+        var emptyRow = document.getElementById('emptyRow');
+        
+        // Clear all rows except empty row
+        while (tbody.firstChild) {
+            tbody.removeChild(tbody.firstChild);
+        }
+        
+        if (stockItems.length === 0) {
+            tbody.appendChild(emptyRow);
+            emptyRow.style.display = 'table-row';
+            return;
+        }
+        
+        // Render each item
+        stockItems.forEach(function(item, index) {
+            var newStock = parseInt(item.current_stock) + parseInt(item.quantity || 0);
+            var lineCost = (item.quantity || 0) * (item.cost_price || 0);
+            
+            var row = document.createElement('tr');
+            row.innerHTML = '<td>' +
+                    '<strong>' + escapeHtml(item.name) + '</strong><br>' +
+                    '<small class="text-muted">Current Avg: ₹' + item.current_cost_price.toFixed(2) + '</small>' +
+                    '</td>' +
+                    '<td><span class="badge bg-secondary">' + escapeHtml(item.category) + '</span></td>' +
+                    '<td><span class="badge bg-info">' + item.current_stock + '</span></td>' +
+                    '<td>' +
+                    '<input type="number" class="form-control form-control-sm qty-input" style="width: 100px;" ' +
+                    'min="0" value="' + item.quantity + '" data-index="' + index + '" placeholder="Qty">' +
+                    '</td>' +
+                    '<td>' +
+                    '<input type="number" class="form-control form-control-sm cost-input" style="width: 120px;" ' +
+                    'min="0" step="0.01" value="' + item.cost_price.toFixed(2) + '" data-index="' + index + '" placeholder="Cost">' +
+                    '</td>' +
+                    '<td><strong class="text-primary">₹' + lineCost.toFixed(2) + '</strong></td>' +
+                    '<td><strong class="text-success">' + newStock + '</strong></td>' +
+                    '<td>' +
+                    '<button class="btn btn-sm btn-danger remove-btn" data-index="' + index + '">' +
+                    '<i class="fas fa-trash"></i>' +
+                    '</button>' +
+                    '</td>';
+            
+            tbody.appendChild(row);
+        });
+        
+        // Add empty row at the end (hidden)
+        tbody.appendChild(emptyRow);
+        emptyRow.style.display = 'none';
+        
+        // Add event listeners to quantity inputs
+        var qtyInputs = tbody.querySelectorAll('.qty-input');
+        qtyInputs.forEach(function(input) {
+            input.addEventListener('change', function() {
+                var idx = parseInt(this.getAttribute('data-index'));
+                updateQuantity(idx, this.value);
+            });
+        });
+        
+        // Add event listeners to cost inputs
+        var costInputs = tbody.querySelectorAll('.cost-input');
+        costInputs.forEach(function(input) {
+            input.addEventListener('change', function() {
+                var idx = parseInt(this.getAttribute('data-index'));
+                updateCostPrice(idx, this.value);
+            });
+        });
+        
+        // Add event listeners to remove buttons
+        var removeBtns = tbody.querySelectorAll('.remove-btn');
+        removeBtns.forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                var idx = parseInt(this.getAttribute('data-index'));
+                removeItem(idx);
+            });
+        });
+    }
+
+    function updateSummary() {
+        var totalQty = stockItems.reduce(function(sum, item) {
+            return sum + parseInt(item.quantity || 0);
+        }, 0);
+        
+        var totalCost = stockItems.reduce(function(sum, item) {
+            return sum + ((item.quantity || 0) * (item.cost_price || 0));
+        }, 0);
+        
+        document.getElementById('itemCount').textContent = stockItems.length + ' item' + (stockItems.length !== 1 ? 's' : '');
+        document.getElementById('totalQuantity').textContent = 'Total: ' + totalQty + ' units';
+        document.getElementById('totalCost').textContent = 'Total Cost: ₹' + totalCost.toFixed(2);
+        
+        // Enable save button if any quantity > 0
+        var hasQuantity = stockItems.some(function(item) { return item.quantity > 0; });
+        document.getElementById('saveStockBtn').disabled = !hasQuantity;
+    }
+
+    // Save all changes
+    document.getElementById('saveStockBtn').addEventListener('click', function() {
+        var validItems = stockItems.filter(function(item) { return item.quantity > 0; });
+        
+        if (validItems.length === 0) {
+            alert('Please enter quantities for at least one product');
+            return;
+        }
+        
+        var totalQty = validItems.reduce(function(sum, item) {
+            return sum + parseInt(item.quantity);
+        }, 0);
+        
+        var totalCost = validItems.reduce(function(sum, item) {
+            return sum + (item.quantity * item.cost_price);
+        }, 0);
+        
+        if (!confirm('Record purchase of ' + validItems.length + ' product(s) (' + totalQty + ' units) for ₹' + totalCost.toFixed(2) + '?')) {
+            return;
+        }
+        
+        var btn = this;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Saving...';
+        
+        var supplierName = document.getElementById('supplierName').value;
+        var invoiceNumber = document.getElementById('invoiceNumber').value;
+        
+        fetch('/inventory/bulk-add', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                items: validItems,
+                supplier_name: supplierName,
+                invoice_number: invoiceNumber
+            })
+        })
+        .then(function(response) { return response.json(); })
+        .then(function(data) {
+            if (data.success) {
+                alert('Purchase recorded successfully! Cost prices updated using weighted average method.');
+                window.location.href = '/inventory';
+            } else {
+                alert('Error: ' + data.message);
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-save"></i> Record Purchase';
+            }
+        })
+        .catch(function(error) {
+            alert('Failed to save. Please try again.');
+            console.error(error);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-save"></i> Record Purchase';
+        });
+    });
+
+    // Initialize
+    updateSummary();
+    searchInput.focus();
+})();
+fetch('/inventory/bulk-add', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+        items: validItems,
+        supplier_name: supplierName,
+        invoice_number: invoiceNumber
+    })
+})
+.then(function(response) { 
+    console.log('Response status:', response.status);
+    return response.json(); 
+})
+.then(function(data) {
+    console.log('Response data:', data);
+    if (data.success) {
+        alert('Purchase recorded successfully! Cost prices updated using weighted average method.');
+        window.location.href = '/inventory';
+    } else {
+        alert('Error: ' + data.message);
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-save"></i> Record Purchase';
+    }
+})
+.catch(function(error) {
+    console.error('Fetch error:', error);
+    alert('Failed to save. Please try again.');
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-save"></i> Record Purchase';
+});
+</script>
+{% endblock %}

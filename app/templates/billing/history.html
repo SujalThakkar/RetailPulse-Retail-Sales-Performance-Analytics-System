@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Bill History - Retail Analytics{% endblock %}
+
+{% block content %}
+<h2 class="mb-4"><i class="fas fa-history"></i> Bill History</h2>
+
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Bill Number</th>
+                        <th>Date & Time</th>
+                        <th>Total Amount</th>
+                        <th>Profit</th>
+                        <th>Payment Method</th>
+                        <th>Created By</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for bill in bills.items %}
+                    <tr>
+                        <td><strong>{{ bill.bill_number }}</strong></td>
+                        <td>{{ bill.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                        <td class="text-success"><strong>₹{{ "%.2f"|format(bill.total_amount) }}</strong></td>
+                        <td class="text-info">₹{{ "%.2f"|format(bill.profit) }}</td>
+                        <td>
+                            <span class="badge bg-secondary">{{ bill.payment_method.upper() }}</span>
+                        </td>
+                        <td>{{ bill.created_by_user.username }}</td>
+                        <td>
+                            <a href="{{ url_for('billing.view_bill', bill_id=bill.id) }}" class="btn btn-sm btn-primary">
+                                <i class="fas fa-eye"></i> View
+                            </a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted">No bills found</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Pagination -->
+        {% if bills.pages > 1 %}
+        <nav>
+            <ul class="pagination justify-content-center">
+                {% if bills.has_prev %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('billing.bill_history', page=bills.prev_num) }}">Previous</a>
+                </li>
+                {% endif %}
+                
+                {% for page_num in bills.iter_pages() %}
+                    {% if page_num %}
+                        <li class="page-item {% if page_num == bills.page %}active{% endif %}">
+                            <a class="page-link" href="{{ url_for('billing.bill_history', page=page_num) }}">{{ page_num }}</a>
+                        </li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if bills.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('billing.bill_history', page=bills.next_num) }}">Next</a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
