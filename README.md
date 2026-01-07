@@ -309,30 +309,3 @@ CSRF protection
 Environment variable configuration
 
 Activity logging for audit trail
-
-🤝 Contributing
-Contributions are welcome! Please follow these steps:
-
-Fork the repository
-
-Create a feature branch (git checkout -b feature/AmazingFeature)
-
-Commit your changes (git commit -m 'Add some AmazingFeature')
-
-Push to the branch (git push origin feature/AmazingFeature)
-
-Open a Pull Request
-
-👤 Author
-Sujal Thakkar
-
-GitHub: @SujalThakkar
-
-Project Link: RetailPulse
-
-🙏 Acknowledgments
-Flask Documentation
-
-Bootstrap Team
-
-Chart.js Contributors
